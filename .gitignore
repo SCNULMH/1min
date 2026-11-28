@@ -1,2 +1,4 @@
 # agent state
 .omc/
+__pycache__/
+.pwtmp/
