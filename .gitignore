@@ -2,3 +2,6 @@
 .omc/
 __pycache__/
 .pwtmp/
+# 로컬 에이전트 설정·재사용 인덱스 (GitHub Pages로 공개되지 않게)
+.claude/
+.impeccable/

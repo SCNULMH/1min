@@ -1354,6 +1354,18 @@ def run_browser_checks(preview_dir_str: str) -> tuple[int, int]:
                     context.close()
                     continue
 
+                # Turnstile은 양식을 처음 쓸 때만 로드한다(개인정보 안내의 수집 시점과 일치).
+                # 다른 검사가 양식에 포커스를 주기 전, 로드 직후 상태를 기록한다.
+                turnstile_preloaded = TURNSTILE_SCRIPT_URL in turnstile_requests
+
+                def trigger_turnstile_load():
+                    page.evaluate("() => document.getElementById('contact-email')?.focus()")
+                    for _ in range(30):
+                        if TURNSTILE_SCRIPT_URL in turnstile_requests:
+                            break
+                        page.wait_for_timeout(100)
+                    page.evaluate("() => document.activeElement && document.activeElement.blur()")
+
                 # 가로 스크롤(가로 넘침) 검사
                 scroll_w = page.evaluate("document.documentElement.scrollWidth")
                 client_w = page.evaluate("document.documentElement.clientWidth")
@@ -1551,6 +1563,7 @@ def run_browser_checks(preview_dir_str: str) -> tuple[int, int]:
                         print("❌ [실패] 이메일 복사 버튼 누락")
                         failed += 1
 
+                    trigger_turnstile_load()
                     contact_state = page.evaluate("""(expectedSiteKey) => {
                         const contact = document.getElementById('contact');
                         const fallback = document.getElementById('contact-fallback');
@@ -1593,6 +1606,7 @@ def run_browser_checks(preview_dir_str: str) -> tuple[int, int]:
                         and contact_state["formVisible"]
                         and contact_state["fallbackHidden"]
                         and contact_state["startedAtPopulated"]
+                        and not turnstile_preloaded
                         and contact_state["turnstileScriptInjected"]
                         and TURNSTILE_SCRIPT_URL in turnstile_requests
                         and contact_state["visibleMailCount"] == 1
@@ -1605,7 +1619,7 @@ def run_browser_checks(preview_dir_str: str) -> tuple[int, int]:
                     else:
                         print(
                             f"❌ [실패] 실제 Turnstile 키 양식 노출 또는 스크립트 로드 상태 오류: "
-                            f"state={contact_state}, requests={turnstile_requests}"
+                            f"state={contact_state}, preloaded={turnstile_preloaded}, requests={turnstile_requests}"
                         )
                         failed += 1
 
@@ -2296,8 +2310,15 @@ def run_browser_checks(preview_dir_str: str) -> tuple[int, int]:
                 else:
                     passed += 1
 
+                if turnstile_preloaded:
+                    print(f"❌ [실패] [{tc['name']}] Turnstile이 양식 사용 전 페이지 로드 시점에 요청됨")
+                    failed += 1
+                else:
+                    passed += 1
+
+                trigger_turnstile_load()
                 if TURNSTILE_SCRIPT_URL not in turnstile_requests:
-                    print(f"❌ [실패] [{tc['name']}] Turnstile 스크립트 요청 누락: {turnstile_requests}")
+                    print(f"❌ [실패] [{tc['name']}] 양식 포커스 후 Turnstile 스크립트 요청 누락: {turnstile_requests}")
                     failed += 1
                 else:
                     passed += 1
