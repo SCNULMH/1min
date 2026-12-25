@@ -82,6 +82,7 @@ COMPANY_INFO_ITEMS = [
 EXPECTED_SECTIONS = [
     "hero",
     "featured-works",
+    "service",
     "other-projects",
     "experience",
     "company",
@@ -210,7 +211,7 @@ def validate_redesign_markup(html_content: str) -> list[str]:
         if required not in ids:
             errors.append(f"앵커 누락: {required}")
 
-    expected_nav = ["featured-works", "company", "contact"]
+    expected_nav = ["featured-works", "service", "company", "contact"]
     if parser.nav_links != expected_nav:
         errors.append(f"메뉴 앵커 순서 오류: {parser.nav_links}")
     for anchor in expected_nav:
