@@ -198,6 +198,11 @@ def calculate_sha256(file_path: Path) -> str:
     return sha.hexdigest().lower()
 
 
+def service_paused(html: str) -> bool:
+    """링크 대신 '서비스 점검 중' 표시를 둔 블록인지. 서버를 쉬게 둘 때 링크를 내린다(2026-12-12)."""
+    return re.search(r'<span\b(?=[^>]*\baria-disabled="true")[^>]*>\s*서비스 점검 중\s*</span>', html) is not None
+
+
 def validate_redesign_markup(html_content: str) -> list[str]:
     """Check the public-content contract independently of visual styling."""
     parser = SiteHTMLParser()
@@ -410,8 +415,6 @@ def validate_redesign_markup(html_content: str) -> list[str]:
         "https://play.google.com/store/apps/details?id=com.scnulmh.zerolingual",
         "intoss://zerolanguage",
         "https://app.notion.com/p/Newbie-Helper-401266b5e461803ebdeee369e3ef90eb",
-        "https://bw-jeju.1min.dev",
-        "https://bw-tomorrow.1min.dev",
         "mailto:2min@1min.dev",
         "#en",
         "privacy.html",
@@ -425,7 +428,8 @@ def validate_redesign_markup(html_content: str) -> list[str]:
     idigdi_text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", idigdi_html)).strip()
     if not (
         re.search(r'<h3\b[^>]*\bid=["\']idigdi-title["\'][^>]*>\s*이디그디\s*</h3>', idigdi_html)
-        and "사진과 닮은 제주 명소를 추천하고 일정과 지도를 연결하는 웹 서비스. 공개 서비스로 운영하고 있습니다." in idigdi_text
+        and "사진과 닮은 제주 명소를 추천하고 일정과 지도를 연결하는 웹 서비스." in idigdi_text
+        and ("지금은 서비스 점검 중입니다." if service_paused(idigdi_html) else "공개 서비스로 운영하고 있습니다.") in idigdi_text
         and "2026 관광데이터 활용 공모전 기능설명서에 이디그디로 기록했습니다." in idigdi_text
     ):
         errors.append("이디그디 제목 또는 설명 누락")
@@ -436,7 +440,10 @@ def validate_redesign_markup(html_content: str) -> list[str]:
         re.I,
     )
     idigdi_rel = re.search(r'\brel=["\']([^"\']*)["\']', idigdi_link.group(1), re.I) if idigdi_link else None
-    if len(idigdi_links) != 1 or not idigdi_link or not idigdi_rel or not {"noopener", "noreferrer"}.issubset(set(idigdi_rel.group(1).lower().split())):
+    if service_paused(idigdi_html):
+        if idigdi_links:
+            errors.append("이디그디 점검 중 표시와 링크가 함께 있음")
+    elif len(idigdi_links) != 1 or not idigdi_link or not idigdi_rel or not {"noopener", "noreferrer"}.issubset(set(idigdi_rel.group(1).lower().split())):
         errors.append("이디그디 서비스 링크 또는 새 탭 보안 속성 누락")
 
     idigdi_galleries = re.findall(
@@ -487,7 +494,10 @@ def validate_redesign_markup(html_content: str) -> list[str]:
     )
     naeil_rel = re.search(r'\brel=["\']([^"\']*)["\']', naeil_link.group(1), re.I) if naeil_link else None
     naeil_rel_tokens = set(naeil_rel.group(1).lower().split()) if naeil_rel else set()
-    if len(naeil_links) != 1 or not naeil_link or not {"noopener", "noreferrer"}.issubset(naeil_rel_tokens):
+    if service_paused(naeil_html):
+        if naeil_links:
+            errors.append("내일이음 점검 중 표시와 링크가 함께 있음")
+    elif len(naeil_links) != 1 or not naeil_link or not {"noopener", "noreferrer"}.issubset(naeil_rel_tokens):
         errors.append("내일이음 서비스 링크 또는 새 탭 보안 속성 누락")
 
     naeil_galleries = re.findall(
@@ -1730,6 +1740,7 @@ def run_browser_checks(preview_dir_str: str) -> tuple[int, int]:
                             naeilTitle: naeil ? (naeil.querySelector('h3')?.textContent.trim() || '') : '',
                             naeilImgCount: naeilImgs.length,
                             naeilLinkOk: Boolean(
+                                naeil && naeil.querySelector('.other-work-link[aria-disabled="true"]') && !naeil.querySelector('a[href]') ||
                                 naeilLink &&
                                 naeilLink.target === '_blank' &&
                                 naeilLink.rel.includes('noopener') &&
