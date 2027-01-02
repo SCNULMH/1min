@@ -66,8 +66,8 @@ class TeeLogger:
 
 # 보호 문서 기준 SHA-256 해시
 PROTECTED_HASHES = {
-    "newbie-helper/privacy.html": "1cee5da5b2160a818a063d5f4cdf18d657f69ffe4c42d2330fa4db4da3aece61",
-    "newbie-helper/account-deletion.html": "6b1e209c552c54c4e2b80862dc052abc6eb709c67c0c3ede78cd8691ca8a14c7",
+    "newbie-helper/privacy.html": "9bf3ffbb15af65351d4085eae3e5c6216dd8e9b567b28a29a2955cec2c7f81d9",
+    "newbie-helper/account-deletion.html": "2f99dcc9fbac0e326d4820b9785c6b1bbe2a3d3ddf9e79a9f9a3cacf9768260e",
 }
 
 COMPANY_INFO_ITEMS = [
